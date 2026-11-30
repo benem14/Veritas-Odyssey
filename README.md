@@ -38,3 +38,5 @@ Initially to launch the game and you will need internet or wifi connection. once
 ##Safety First
 The main aim of this game is to provide a completely safe gaming experience for our children. There is no risk of outside interference or interaction with unknown people. 
 Veritas Odyssey provides a safe and educational RPG open world game that can be played at their own pace and knowledge level. 
+
+https://benem14.github.io/Veritas-Odyssey/
