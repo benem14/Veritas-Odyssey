@@ -18,6 +18,12 @@ The Windows installer is available in the [v1.5.0 release](https://github.com/be
 2. Attach the Android `.apk` as a release asset.
 3. Publish the release; the portal's download link points to the latest release.
 
+**NOTE:** 
+On initial download of the .exe you will have a windows security popup in blue. 
+Click 'More Information' 
+It should give the option to 'Run Anyway'
+That should launch the game without an issue and be fine after the initial launch.
+
 The browser export by itself cannot be converted into native Windows or Android installers; those need to be exported separately from the Godot project.
 
 ## iPhone and Browser versions 
