@@ -197,7 +197,7 @@
         if (document.hidden || rect.width < 2 || rect.height < 2) return;
         const nativeRatio = window.devicePixelRatio || 1;
         const touchDisplay = navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
-        const ratio = touchDisplay ? Math.min(nativeRatio, 1.5) : nativeRatio;
+        const ratio = touchDisplay ? Math.min(nativeRatio, 1) : nativeRatio;
         const width = Math.max(1, Math.round(rect.width * ratio));
         const height = Math.max(1, Math.round(rect.height * ratio));
         if (canvas.width === width && canvas.height === height) return;
