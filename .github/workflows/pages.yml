@@ -29,6 +29,21 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - name: Stamp web build identifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_id="$GITHUB_SHA"
+          short_build_id="${GITHUB_SHA:0:12}"
+          for file in site/game/index.html site/game/index.service.worker.js; do
+            sed -i "s/__BUILD_ID__/${build_id}/g" "$file"
+            sed -i "s/__BUILD_SHORT__/${short_build_id}/g" "$file"
+            if grep -Eq "__BUILD_(ID|SHORT)__" "$file"; then
+              echo "Build identifier was not stamped in $file" >&2
+              exit 1
+            fi
+          done
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

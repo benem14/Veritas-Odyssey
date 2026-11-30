@@ -1,10 +1,9 @@
 // This service worker is required to expose an exported Godot project as a
 // Progressive Web App. It provides an offline fallback page telling the user
 // that they need an Internet connection to run the project if desired.
-// Incrementing CACHE_VERSION will kick off the install event and force
-// previously cached resources to be updated from the network.
+// The Pages workflow stamps each deployed commit into CACHE_VERSION.
 /** @type {string} */
-const CACHE_VERSION = '1796019583|23796129973|mobile-shell-r5';
+const CACHE_VERSION = 'mobile-shell-r5-__BUILD_ID__';
 /** @type {string} */
 const CACHE_PREFIX = 'Veritas Odyssey1-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -25,16 +24,55 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-	event.waitUntil(caches.keys().then(
-		function (keys) {
-			// Remove old caches.
-			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
-		}
-	).then(function () {
+	event.waitUntil((async () => {
+		const cache = await caches.open(CACHE_NAME);
+		await clearOldCachesIfReady(cache);
 		// Enable navigation preload if available.
-		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
-	}).then(() => self.clients.claim()));
+		if ('navigationPreload' in self.registration) {
+			await self.registration.navigationPreload.enable();
+		}
+		await self.clients.claim();
+	})());
 });
+
+async function isBuildCached(cache) {
+	const requiredFiles = await Promise.all(FULL_CACHE.map((file) => cache.match(file)));
+	return requiredFiles.every((response) => response !== undefined && response.ok);
+}
+
+async function findPreviousBuildResponse(request) {
+	const keys = await caches.keys();
+	for (const key of keys) {
+		if (!key.startsWith(CACHE_PREFIX) || key === CACHE_NAME) {
+			continue;
+		}
+		const previousCache = await caches.open(key);
+		const cachedFiles = await Promise.all(FULL_CACHE.map((file) => previousCache.match(file)));
+		if (!cachedFiles.every((response) => response !== undefined && response.ok)) {
+			continue;
+		}
+		let response = await previousCache.match(request);
+		if (response === undefined && request.mode === 'navigate') {
+			response = await previousCache.match('index.html');
+		}
+		if (response !== undefined) {
+			return response;
+		}
+	}
+	return null;
+}
+
+async function clearOldCachesIfReady(cache) {
+	// Keep the previous offline build until both replacement runtime assets are cached.
+	if (!(await isBuildCached(cache))) {
+		return;
+	}
+	const keys = await caches.keys();
+	await Promise.all(
+		keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+			.map((key) => caches.delete(key))
+	);
+}
 
 /**
  * Ensures that the response has the correct COEP/COOP headers
@@ -75,13 +113,21 @@ async function fetchAndCache(event, cache, isCacheable) {
 		response = await self.fetch(event.request);
 	}
 
+	if (!response.ok) {
+		throw new Error(`Failed to fetch ${event.request.url}: ${response.status}`);
+	}
+
 	if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
 		response = ensureCrossOriginIsolationHeaders(response);
 	}
 
-	if (isCacheable) {
-		// And update the cache
-		cache.put(event.request, response.clone());
+	if (isCacheable && response.ok && response.status !== 206) {
+		try {
+			await cache.put(event.request, response.clone());
+			await clearOldCachesIfReady(cache);
+		} catch (error) {
+			console.warn('Unable to cache the new game asset; retaining the previous offline build.', error);
+		}
 	}
 
 	return response;
@@ -104,24 +150,30 @@ self.addEventListener(
 			event.respondWith((async () => {
 				// Try to use cache first
 				const cache = await caches.open(CACHE_NAME);
-				if (isNavigate) {
-					// Check if we have full cache during HTML page request.
-					/** @type {Response[]} */
-					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)));
-					const missing = fullCache.some((v) => v === undefined);
-					if (missing) {
-						try {
-							// Try network if some cached file is missing (so we can display offline page in case).
-							const response = await fetchAndCache(event, cache, isCacheable);
-							return response;
-						} catch (e) {
-							// And return the hopefully always cached offline page in case of network failure.
-							console.error('Network error: ', e); // eslint-disable-line no-console
+				const buildCached = await isBuildCached(cache);
+				if (!buildCached) {
+					try {
+						return await fetchAndCache(event, cache, isCacheable);
+					} catch (error) {
+						const previousBuild = await findPreviousBuildResponse(event.request);
+						if (previousBuild !== null) {
+							return previousBuild;
+						}
+						if (isNavigate) {
+							console.error('Network error: ', error); // eslint-disable-line no-console
 							return caches.match(OFFLINE_URL);
 						}
+						const shellResponse = await cache.match(event.request);
+						if (shellResponse !== undefined) {
+							return shellResponse;
+						}
+						throw error;
 					}
 				}
 				let cached = await cache.match(event.request);
+				if (cached == null && isNavigate) {
+					cached = await cache.match('index.html');
+				}
 				if (cached != null) {
 					if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
 						cached = ensureCrossOriginIsolationHeaders(cached);
