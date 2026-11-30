@@ -19,3 +19,16 @@ The Windows installer is available in the [v1.5.0 release](https://github.com/be
 3. Publish the release; the portal's download link points to the latest release.
 
 The browser export by itself cannot be converted into native Windows or Android installers; those need to be exported separately from the Godot project.
+
+## iPhone and Browser versions 
+For Apple products or wanting a browser version follow these steps: 
+1. open link into browser
+2. click share
+3. scroll down and select 'Add to homescreen'
+
+There should now be an app button on your device name Veritas Odyssey where you can launch and play the game in full screen mode. 
+Initially to launch the game and you will need internet or wifi connection. once you have created your player and save file you can play completely offline, even in aeroplane mode. 
+
+##Safety First
+The main aim of this game is to provide a completely safe gaming experience for our children. There is no risk of outside interference or interaction with unknown people. 
+Veritas Odyssey provides a safe and educational RPG open world game that can be played at their own pace and knowledge level. 
