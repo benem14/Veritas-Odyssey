@@ -6,7 +6,7 @@ The `site` directory contains the public game portal and the Godot HTML5 export.
 
 The GitHub Actions workflow deploys `site` to GitHub Pages whenever changes are pushed to `main`. The repository's Pages source is configured to **GitHub Actions**. The first deployment publishes the portal; the browser game is linked from its home page.
 
-The exported game data file is tracked with Git LFS because it exceeds GitHub's regular file-size limit. The Pages workflow checks out LFS files before deployment. The game is about 140 MB; the first browser load requires an internet connection and downloads the game data. Its service worker can then cache the game for offline use in supported browsers. The web export enables Godot's experimental virtual keyboard support for text entry on touch devices.
+The exported game data file is tracked with Git LFS because it exceeds GitHub's regular file-size limit. The Pages workflow checks out LFS files before deployment. The game is about 140 MB; the first browser load requires an internet connection and downloads the game data. Its service worker can then cache the game for offline use in supported browsers.
 
 ## Publish Windows and Android downloads
 
