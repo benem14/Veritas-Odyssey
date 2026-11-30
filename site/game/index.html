@@ -113,17 +113,6 @@
       button:hover { background: #f6dc9e; }
       button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 
-      .secondary {
-        margin-left: 10px;
-        padding-right: 22px;
-        padding-left: 22px;
-        border-color: #6c7b7e;
-        background: transparent;
-        color: #ead7ad;
-      }
-
-      .secondary:hover { background: #284250; }
-
       .hint {
         margin: 24px 0 0;
         color: #acbfc4;
@@ -162,7 +151,6 @@
         <p class="intro">An adventure of quests, skills and discovery.</p>
         <div id="actions">
           <button id="play" type="button">Play</button>
-          <button id="fullscreen" class="secondary" type="button">Play fullscreen</button>
         </div>
         <div id="loading" hidden>
           <progress id="progress" max="100" value="0" aria-label="Game download progress"></progress>
@@ -197,7 +185,7 @@
         if (document.hidden || rect.width < 2 || rect.height < 2) return;
         const nativeRatio = window.devicePixelRatio || 1;
         const touchDisplay = navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
-        const ratio = touchDisplay ? Math.min(nativeRatio, 1) : nativeRatio;
+        const ratio = touchDisplay ? Math.min(nativeRatio, 1.5) : nativeRatio;
         const width = Math.max(1, Math.round(rect.width * ratio));
         const height = Math.max(1, Math.round(rect.height * ratio));
         if (canvas.width === width && canvas.height === height) return;
@@ -256,7 +244,7 @@
         ));
       });
 
-      async function play(fullscreen) {
+      async function play() {
         if (started) return;
         started = true;
         actions.hidden = true;
@@ -267,9 +255,6 @@
           if (missing.length) {
             throw new Error('This browser cannot run the game yet. Missing: ' +
               missing.join(', ') + '. Try an up-to-date browser with hardware acceleration enabled.');
-          }
-          if (fullscreen && document.documentElement.requestFullscreen) {
-            await document.documentElement.requestFullscreen().catch(() => {});
           }
           await engine.startGame({
             canvas,
@@ -294,8 +279,7 @@
         }
       }
 
-      document.getElementById('play').addEventListener('click', () => play(false));
-      document.getElementById('fullscreen').addEventListener('click', () => play(true));
+      document.getElementById('play').addEventListener('click', play);
       retry.addEventListener('click', () => location.reload());
       canvas.addEventListener('contextmenu', event => event.preventDefault());
     </script>

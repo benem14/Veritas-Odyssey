@@ -8,7 +8,7 @@ The GitHub Actions workflow deploys `site` to GitHub Pages whenever changes are 
 
 The exported game data file is tracked with Git LFS because it exceeds GitHub's regular file-size limit. The Pages workflow checks out LFS files before deployment. The game is about 140 MB; the first browser load requires an internet connection and downloads the game data. Its service worker can then cache the game for offline use in supported browsers.
 
-The game page uses a custom launch shell with a tap-to-start flow and limits the canvas pixel ratio to 1.0 on touch devices to reduce mobile graphics-buffer use. The service worker activates updated shells immediately. Preserve these changes when replacing the Godot web export.
+The game page uses a custom launch shell with a single Play button and limits the canvas pixel ratio to 1.5 on touch devices to reduce mobile graphics-buffer use. The service worker activates updated shells immediately. Preserve these changes when replacing the Godot web export.
 
 ## Publish Windows and Android downloads
 
