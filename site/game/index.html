@@ -1,221 +1,303 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Veritas Odyssey1.2.lvl60cap</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#152938">
+    <meta name="description" content="Play Veritas Odyssey: quests, skills and an adventure through Veritas.">
+    <title>Veritas Odyssey</title>
+    <link rel="icon" type="image/png" href="index.icon.png">
+    <link rel="apple-touch-icon" href="index.apple-touch-icon.png">
+    <link rel="manifest" href="index.manifest.json">
+    <style>
+      * { box-sizing: border-box; }
 
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
+      html, body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #102230;
+        color: #f3ead3;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
 
-#canvas {
-	display: block;
-}
+      #game-frame {
+        position: fixed;
+        inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+          env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+        overflow: hidden;
+      }
 
-#canvas:focus {
-	outline: none;
-}
+      #canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+        touch-action: none;
+      }
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
+      #game-frame input,
+      #game-frame textarea,
+      #game-frame [contenteditable="true"] {
+        font-size: 16px !important;
+        line-height: normal !important;
+        -webkit-text-size-adjust: 100%;
+      }
 
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
+      #cover {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top, 0))
+          max(24px, env(safe-area-inset-right, 0))
+          max(24px, env(safe-area-inset-bottom, 0))
+          max(24px, env(safe-area-inset-left, 0));
+        background: radial-gradient(ellipse at 50% 30%, #274a57 0, #152d3c 43%, #0b1924 100%);
+      }
 
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
+      #cover[hidden] { display: none; }
 
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
+      .card {
+        width: min(100%, 560px);
+        text-align: center;
+      }
 
-#status-splash.show-image--false {
-	display: none;
-}
+      .ornament {
+        display: block;
+        width: 70px;
+        height: 2px;
+        margin: 0 auto 30px;
+        background: #c9aa68;
+        box-shadow: 0 0 30px #c9aa6860;
+      }
 
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
+      .eyebrow {
+        margin: 0 0 15px;
+        color: #d8c394;
+        font-size: 14px;
+        letter-spacing: .22em;
+        text-transform: uppercase;
+      }
 
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
+      h1 {
+        margin: 0 0 22px;
+        color: #f4dfaa;
+        font-family: Georgia, serif;
+        font-size: clamp(40px, 8vw, 66px);
+        font-weight: 400;
+        letter-spacing: .02em;
+        line-height: 1.05;
+      }
 
-#status-progress, #status-notice {
-	display: none;
-}
+      .intro {
+        margin: 0 auto 30px;
+        color: #cbd8da;
+        font-size: 18px;
+        line-height: 1.6;
+      }
 
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
+      button {
+        min-height: 52px;
+        padding: 12px 32px;
+        border: 1px solid #e1c281;
+        border-radius: 8px;
+        background: #e7cc91;
+        color: #142632;
+        cursor: pointer;
+        font: 600 18px system-ui, sans-serif;
+      }
 
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<link rel="manifest" href="index.manifest.json">
+      button:hover { background: #f6dc9e; }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
+      .secondary {
+        margin-left: 10px;
+        padding-right: 22px;
+        padding-left: 22px;
+        border-color: #6c7b7e;
+        background: transparent;
+        color: #ead7ad;
+      }
 
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
+      .secondary:hover { background: #284250; }
 
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
+      .hint {
+        margin: 24px 0 0;
+        color: #acbfc4;
+        font-size: 14px;
+        line-height: 1.6;
+      }
 
-		<script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":106068556,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
+      .hint strong { color: #d4e0e0; font-weight: 500; }
+      #loading[hidden], #actions[hidden], #retry[hidden], #error[hidden] { display: none; }
+      #progress { width: 100%; height: 10px; margin: 25px 0 12px; accent-color: #ddbd7a; }
+      #status { min-height: 48px; margin: 0; color: #dce5e4; font-size: 16px; line-height: 1.5; }
+      #error { color: #ffcfb9; white-space: pre-wrap; }
+      #retry { margin-top: 18px; }
 
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+      noscript {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        padding: 40px;
+        background: #152938;
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-frame">
+      <canvas id="canvas" aria-label="Veritas Odyssey game" tabindex="0">
+        Your browser needs canvas support to play Veritas Odyssey.
+      </canvas>
+    </main>
+    <section id="cover" aria-label="Launch Veritas Odyssey">
+      <div class="card">
+        <span class="ornament" aria-hidden="true"></span>
+        <p class="eyebrow">Welcome to Veritas</p>
+        <h1>Veritas Odyssey</h1>
+        <p class="intro">An adventure of quests, skills and discovery.</p>
+        <div id="actions">
+          <button id="play" type="button">Play</button>
+          <button id="fullscreen" class="secondary" type="button">Play fullscreen</button>
+        </div>
+        <div id="loading" hidden>
+          <progress id="progress" max="100" value="0" aria-label="Game download progress"></progress>
+          <p id="status" role="status" aria-live="polite">Preparing your adventure…</p>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <button id="retry" type="button" hidden>Try again</button>
+        <p class="hint"><strong>Click or tap to move.</strong> Drag to turn the camera. Pinch to zoom.<br>Your characters are saved in this browser.</p>
+      </div>
+    </section>
+    <noscript>Please enable JavaScript to play Veritas Odyssey.</noscript>
+    <script src="index.js"></script>
+    <script>
+      'use strict';
+      const config = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":106068556,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+      const engine = new Engine(config);
+      const canvas = document.getElementById('canvas');
+      const frame = document.getElementById('game-frame');
+      const cover = document.getElementById('cover');
+      const actions = document.getElementById('actions');
+      const loading = document.getElementById('loading');
+      const progress = document.getElementById('progress');
+      const status = document.getElementById('status');
+      const errorBox = document.getElementById('error');
+      const retry = document.getElementById('retry');
+      let resizeTimer;
+      let lastBufferResize = 0;
+      let started = false;
 
-	let initializing = true;
-	let statusMode = '';
+      function fitGameCanvas() {
+        const rect = frame.getBoundingClientRect();
+        if (document.hidden || rect.width < 2 || rect.height < 2) return;
+        const nativeRatio = window.devicePixelRatio || 1;
+        const touchDisplay = navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
+        const ratio = touchDisplay ? Math.min(nativeRatio, 1.5) : nativeRatio;
+        const width = Math.max(1, Math.round(rect.width * ratio));
+        const height = Math.max(1, Math.round(rect.height * ratio));
+        if (canvas.width === width && canvas.height === height) return;
+        if (width < canvas.width) canvas.width = width;
+        if (height < canvas.height) canvas.height = height;
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        lastBufferResize = performance.now();
+      }
 
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
+      function scheduleCanvasFit() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(fitGameCanvas, 300);
+      }
 
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
+      new ResizeObserver(scheduleCanvasFit).observe(frame);
+      window.addEventListener('resize', scheduleCanvasFit);
+      window.addEventListener('orientationchange', scheduleCanvasFit);
+      document.addEventListener('visibilitychange', scheduleCanvasFit);
+      fitGameCanvas();
 
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
+      const isKeyboardBridge = node =>
+        node instanceof Element &&
+        frame.contains(node) &&
+        node.matches('input,textarea,[contenteditable="true"]');
 
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
+      frame.addEventListener('focusout', event => {
+        if (!isKeyboardBridge(event.target)) return;
+        setTimeout(() => {
+          if (isKeyboardBridge(document.activeElement)) return;
+          window.scrollTo(0, 0);
+          scheduleCanvasFit();
+        }, 350);
+      });
 
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
+      function showError(error) {
+        cover.hidden = false;
+        loading.hidden = true;
+        actions.hidden = true;
+        errorBox.hidden = false;
+        errorBox.textContent = error?.message || String(error);
+        retry.hidden = false;
+        console.error(error);
+      }
+
+      canvas.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const seconds = lastBufferResize
+          ? Math.round((performance.now() - lastBufferResize) / 1000)
+          : 'unknown';
+        showError(new Error(
+          'The graphics session stopped. Please take a screenshot of this message before retrying.\n' +
+          'Canvas ' + canvas.width + ' × ' + canvas.height +
+          ' · last resize ' + seconds + ' seconds ago · ' + document.visibilityState
+        ));
+      });
+
+      async function play(fullscreen) {
+        if (started) return;
+        started = true;
+        actions.hidden = true;
+        loading.hidden = false;
+
+        try {
+          const missing = Engine.getMissingFeatures({threads: false});
+          if (missing.length) {
+            throw new Error('This browser cannot run the game yet. Missing: ' +
+              missing.join(', ') + '. Try an up-to-date browser with hardware acceleration enabled.');
+          }
+          if (fullscreen && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen().catch(() => {});
+          }
+          await engine.startGame({
+            canvas,
+            onProgress(current, total) {
+              if (total > 0) {
+                const value = Math.min(100, Math.round(current / total * 100));
+                progress.value = value;
+                status.textContent = value < 100
+                  ? 'Loading your adventure · ' + value + '%'
+                  : 'Opening Veritas…';
+              }
+            },
+            onExit(code) {
+              showError(new Error('The game stopped (code ' + code + '). Please reload to try again.'));
+            }
+          });
+          fitGameCanvas();
+          cover.hidden = true;
+          canvas.focus();
+        } catch (error) {
+          showError(error);
+        }
+      }
+
+      document.getElementById('play').addEventListener('click', () => play(false));
+      document.getElementById('fullscreen').addEventListener('click', () => play(true));
+      retry.addEventListener('click', () => location.reload());
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+    </script>
+  </body>
 </html>
-
