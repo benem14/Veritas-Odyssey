@@ -26,17 +26,6 @@ That should launch the game without an issue and be fine after the initial launc
 
 The browser export by itself cannot be converted into native Windows or Android installers; those need to be exported separately from the Godot project.
 
-## iPhone and Browser versions 
-For Apple products or wanting a browser version follow these steps: 
-1. open link into browser
-2. click share
-3. scroll down and select 'Add to homescreen'
+## Build the Microsoft Store MSIX
 
-There should now be an app button on your device name Veritas Odyssey where you can launch and play the game in full screen mode. 
-Initially to launch the game and you will need internet or wifi connection. once you have created your player and save file you can play completely offline, even in aeroplane mode. 
-
-##Safety First
-The main aim of this game is to provide a completely safe gaming experience for our children. There is no risk of outside interference or interaction with unknown people. 
-Veritas Odyssey provides a safe and educational RPG open world game that can be played at their own pace and knowledge level. 
-
-https://benem14.github.io/Veritas-Odyssey/
+The **Build Microsoft Store MSIX** workflow is separate from the Pages deployment workflow and runs only when manually started from GitHub Actions. It downloads the unchanged Windows executable from release `v1.5.0`, packages it with the Store manifest and assets in `msix`, and validates the unsigned package with the Windows SDK's `MakeAppx.exe`. Download `VeritasOdyssey_1.5.0.0_x64.msix` from the completed workflow run's artifacts, then upload it to the existing Partner Center submission. No signing certificate is used by this workflow.

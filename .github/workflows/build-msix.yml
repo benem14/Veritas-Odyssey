@@ -1,0 +1,123 @@
+name: Build Microsoft Store MSIX
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - name: Check out the MSIX build kit
+        uses: actions/checkout@v4
+
+      - name: Download and verify the v1.5.0 Windows executable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $releaseDir = Join-Path $env:RUNNER_TEMP 'veritas-release'
+          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+          gh release download v1.5.0 `
+            --repo $env:GITHUB_REPOSITORY `
+            --pattern 'Veritas-Odyssey.exe' `
+            --dir $releaseDir
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Could not download Veritas-Odyssey.exe from release v1.5.0.'
+          }
+
+          $downloadedExe = Join-Path $releaseDir 'Veritas-Odyssey.exe'
+          $expectedExeHash = '0522E90BB756EAEAFCF213C3581C5D05588DAA4F60D0C53669423AAF838E3330'
+          $actualExeHash = (Get-FileHash -LiteralPath $downloadedExe -Algorithm SHA256).Hash
+          if ($actualExeHash -ne $expectedExeHash) {
+            throw "Release executable hash mismatch: $actualExeHash"
+          }
+          Write-Host "Verified the original v1.5.0 executable: $actualExeHash"
+
+      - name: Build and validate the unsigned MSIX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repositoryKit = Join-Path $env:GITHUB_WORKSPACE 'msix'
+          $workRoot = Join-Path $env:RUNNER_TEMP 'veritas-msix'
+          $packageRoot = Join-Path $workRoot 'Package'
+          $packagePath = Join-Path $workRoot 'VeritasOdyssey_1.5.0.0_x64.msix'
+          $downloadedExe = Join-Path $env:RUNNER_TEMP 'veritas-release\Veritas-Odyssey.exe'
+          $sourceExe = Join-Path $workRoot 'Veritas Odyssey.exe'
+          $unpackedPath = Join-Path $env:RUNNER_TEMP 'veritas-msix-unpacked'
+          $expectedExeHash = '0522E90BB756EAEAFCF213C3581C5D05588DAA4F60D0C53669423AAF838E3330'
+
+          New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
+          Copy-Item -LiteralPath (Join-Path $repositoryKit 'AppxManifest.xml') -Destination $packageRoot
+          Copy-Item -LiteralPath (Join-Path $repositoryKit 'Assets') -Destination $packageRoot -Recurse
+          Copy-Item -LiteralPath $downloadedExe -Destination $sourceExe
+
+          $sdkBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $makeAppx = Get-ChildItem -Path "$sdkBin\*\x64\MakeAppx.exe" -ErrorAction SilentlyContinue |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (!$makeAppx) {
+            throw 'MakeAppx.exe was not found in the Windows SDK installed on the hosted runner.'
+          }
+          $env:PATH = "$($makeAppx.DirectoryName);$env:PATH"
+          Write-Host "Packaging with $($makeAppx.FullName)"
+
+          Copy-Item -LiteralPath (Join-Path $repositoryKit 'Build-MSIX.ps1') -Destination $workRoot
+          & (Join-Path $workRoot 'Build-MSIX.ps1')
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $packagePath)) {
+            throw 'The supplied MSIX Build Kit did not produce the expected package.'
+          }
+
+          & $makeAppx.FullName unpack /p $packagePath /d $unpackedPath /o
+          if ($LASTEXITCODE -ne 0) {
+            throw 'MakeAppx could not unpack the package; its structure is invalid.'
+          }
+
+          $manifestPath = Join-Path $unpackedPath 'AppxManifest.xml'
+          if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            throw 'The unpacked package is missing AppxManifest.xml.'
+          }
+          [xml]$manifest = Get-Content -LiteralPath $manifestPath -Raw
+          $namespaces = New-Object System.Xml.XmlNamespaceManager($manifest.NameTable)
+          $namespaces.AddNamespace('f', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+          $namespaces.AddNamespace('rescap', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities')
+          $identity = $manifest.SelectSingleNode('/f:Package/f:Identity', $namespaces)
+          $application = $manifest.SelectSingleNode('/f:Package/f:Applications/f:Application', $namespaces)
+          $capability = $manifest.SelectSingleNode('/f:Package/f:Capabilities/rescap:Capability[@Name="runFullTrust"]', $namespaces)
+          if (!$identity -or $identity.GetAttribute('Name') -ne 'BenMinnis.VeritasOdyssey' -or
+              $identity.GetAttribute('Publisher') -ne 'CN=2262AF2B-D48F-4AC8-A57D-0F4F774BECE9' -or
+              $identity.GetAttribute('Version') -ne '1.5.0.0' -or
+              $identity.GetAttribute('ProcessorArchitecture') -ne 'x64') {
+            throw 'The package Identity does not match the Veritas Odyssey Partner Center identity.'
+          }
+          if (!$application -or $application.GetAttribute('Executable') -ne 'Veritas Odyssey.exe' -or !$capability) {
+            throw 'The package manifest is missing the expected Win32 application or runFullTrust capability.'
+          }
+
+          $requiredFiles = @(
+            'Veritas Odyssey.exe',
+            'Assets\StoreLogo.png',
+            'Assets\Square150x150Logo.png',
+            'Assets\Square44x44Logo.png'
+          )
+          foreach ($relativePath in $requiredFiles) {
+            if (!(Test-Path -LiteralPath (Join-Path $unpackedPath $relativePath) -PathType Leaf)) {
+              throw "The unpacked package is missing $relativePath."
+            }
+          }
+          $packagedExeHash = (Get-FileHash -LiteralPath (Join-Path $unpackedPath 'Veritas Odyssey.exe') -Algorithm SHA256).Hash
+          if ($packagedExeHash -ne $expectedExeHash) {
+            throw 'The executable inside the MSIX differs from the original release executable.'
+          }
+          Write-Host 'MSIX structure, Partner Center identity, manifest, icons, and executable hash validated.'
+
+      - name: Upload MSIX workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VeritasOdyssey_1.5.0.0_x64
+          path: ${{ runner.temp }}/veritas-msix/VeritasOdyssey_1.5.0.0_x64.msix
+          if-no-files-found: error
+          retention-days: 30
