@@ -19,3 +19,7 @@ The Windows installer is available in the [v1.5.0 release](https://github.com/be
 3. Publish the release; the portal's download link points to the latest release.
 
 The browser export by itself cannot be converted into native Windows or Android installers; those need to be exported separately from the Godot project.
+
+## Build the Microsoft Store MSIX
+
+The **Build Microsoft Store MSIX** workflow is separate from the Pages deployment workflow and runs only when manually started from GitHub Actions. It downloads the unchanged Windows executable from release `v1.5.0`, packages it with the Store manifest and assets in `msix`, and validates the unsigned package with the Windows SDK's `MakeAppx.exe`. Download `VeritasOdyssey_1.5.0.0_x64.msix` from the completed workflow run's artifacts, then upload it to the existing Partner Center submission. No signing certificate is used by this workflow.
