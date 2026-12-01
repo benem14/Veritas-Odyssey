@@ -199,6 +199,7 @@
       const canvas = document.getElementById('canvas');
       const frame = document.getElementById('game-frame');
       const cover = document.getElementById('cover');
+      const buildVersion = document.getElementById('build-version');
       const actions = document.getElementById('actions');
       const loading = document.getElementById('loading');
       const progress = document.getElementById('progress');
@@ -324,6 +325,7 @@
       });
 
       function showError(error) {
+        buildVersion.hidden = false;
         cover.hidden = false;
         loading.hidden = true;
         actions.hidden = true;
@@ -377,6 +379,7 @@
             }
           });
           gameLoaded = true;
+          buildVersion.hidden = true;
           fitGameCanvas();
           cover.hidden = true;
           canvas.focus();
