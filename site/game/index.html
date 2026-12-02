@@ -153,6 +153,41 @@
 
       #update-notice[hidden] { display: none; }
 
+      #recovery {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top, 0))
+          max(24px, env(safe-area-inset-right, 0))
+          max(24px, env(safe-area-inset-bottom, 0))
+          max(24px, env(safe-area-inset-left, 0));
+        background: radial-gradient(ellipse at 50% 30%, #274a57 0, #152d3c 43%, #0b1924 100%);
+        text-align: center;
+      }
+
+      #recovery[hidden] { display: none; }
+      #recovery-card { width: min(100%, 560px); }
+      #recovery h2 {
+        margin: 0 0 18px;
+        color: #f4dfaa;
+        font: 400 clamp(30px, 7vw, 46px)/1.1 Georgia, serif;
+      }
+      #recovery-message {
+        margin: 0 auto 24px;
+        color: #cbd8da;
+        font-size: 17px;
+        line-height: 1.6;
+      }
+      #recovery-progress {
+        width: min(100%, 340px);
+        height: 10px;
+        margin: 0 0 24px;
+        accent-color: #ddbd7a;
+      }
+      #recovery-retry[hidden] { display: none; }
+
       noscript {
         position: fixed;
         inset: 0;
@@ -187,8 +222,16 @@
         <p class="hint"><strong>Click or tap to move.</strong> Drag to turn the camera. Pinch to zoom.<br>Your characters are saved in this browser.</p>
       </div>
     </section>
-    <div id="build-version" aria-label="Web build version">Web build r7 · __BUILD_SHORT__</div>
+    <div id="build-version" aria-label="Web build version">Web build r8 · __BUILD_SHORT__</div>
     <div id="update-notice" role="status" hidden>Update ready. Close and reopen Veritas after saving to apply it.</div>
+    <section id="recovery" role="alert" aria-live="assertive" hidden>
+      <div id="recovery-card">
+        <h2>Restoring Veritas</h2>
+        <p id="recovery-message">Safari interrupted the game graphics. Waiting briefly for recovery…</p>
+        <progress id="recovery-progress" aria-label="Waiting for Safari to restore the game"></progress>
+        <button id="recovery-retry" type="button" hidden>Reload game</button>
+      </div>
+    </section>
     <noscript>Please enable JavaScript to play Veritas Odyssey.</noscript>
     <script src="index.js"></script>
     <script>
@@ -200,6 +243,10 @@
       const frame = document.getElementById('game-frame');
       const cover = document.getElementById('cover');
       const buildVersion = document.getElementById('build-version');
+      const recovery = document.getElementById('recovery');
+      const recoveryMessage = document.getElementById('recovery-message');
+      const recoveryProgress = document.getElementById('recovery-progress');
+      const recoveryRetry = document.getElementById('recovery-retry');
       const actions = document.getElementById('actions');
       const loading = document.getElementById('loading');
       const progress = document.getElementById('progress');
@@ -207,10 +254,16 @@
       const errorBox = document.getElementById('error');
       const retry = document.getElementById('retry');
       let resizeTimer;
-      let lastBufferResize = 0;
       let started = false;
       let gameLoaded = false;
       let updateReloading = false;
+      let recoveryTimer;
+      let recoveryActive = false;
+
+      const isKeyboardBridge = node =>
+        node instanceof Element &&
+        frame.contains(node) &&
+        node.matches('input,textarea,[contenteditable="true"]');
 
       function reloadForPwaUpdate() {
         if (updateReloading) return;
@@ -284,6 +337,7 @@
       const pwaUpdateCheck = checkForPwaUpdates();
 
       function fitGameCanvas() {
+        if (isKeyboardBridge(document.activeElement)) return;
         const rect = frame.getBoundingClientRect();
         if (document.hidden || rect.width < 2 || rect.height < 2) return;
         const nativeRatio = window.devicePixelRatio || 1;
@@ -296,10 +350,10 @@
         if (height < canvas.height) canvas.height = height;
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
-        lastBufferResize = performance.now();
       }
 
       function scheduleCanvasFit() {
+        if (isKeyboardBridge(document.activeElement)) return;
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(fitGameCanvas, 300);
       }
@@ -309,11 +363,6 @@
       window.addEventListener('orientationchange', scheduleCanvasFit);
       document.addEventListener('visibilitychange', scheduleCanvasFit);
       fitGameCanvas();
-
-      const isKeyboardBridge = node =>
-        node instanceof Element &&
-        frame.contains(node) &&
-        node.matches('input,textarea,[contenteditable="true"]');
 
       frame.addEventListener('focusout', event => {
         if (!isKeyboardBridge(event.target)) return;
@@ -325,6 +374,9 @@
       });
 
       function showError(error) {
+        recovery.hidden = true;
+        recoveryActive = false;
+        clearTimeout(recoveryTimer);
         buildVersion.hidden = false;
         cover.hidden = false;
         loading.hidden = true;
@@ -335,18 +387,43 @@
         console.error(error);
       }
 
+      function showRecovery(message) {
+        if (recoveryActive) return;
+        recoveryActive = true;
+        clearTimeout(recoveryTimer);
+        cover.hidden = true;
+        recoveryMessage.textContent = message;
+        recoveryProgress.hidden = false;
+        recoveryRetry.hidden = true;
+        recovery.hidden = false;
+        recoveryTimer = setTimeout(() => {
+          recoveryMessage.textContent =
+            'Safari has not restored the game graphics yet. You can reload the game to try again.';
+          recoveryProgress.hidden = true;
+          recoveryRetry.hidden = false;
+          recoveryRetry.focus();
+        }, 15000);
+      }
+
+      function showRecoveryRetry(message) {
+        clearTimeout(recoveryTimer);
+        recoveryMessage.textContent = message;
+        recoveryProgress.hidden = true;
+        recoveryRetry.hidden = false;
+        recovery.hidden = false;
+        recoveryRetry.focus();
+      }
+
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const seconds = lastBufferResize
-          ? Math.round((performance.now() - lastBufferResize) / 1000)
-          : 'unknown';
-        showError(new Error(
-          'The graphics session stopped. Please take a screenshot of this message before retrying.\n' +
-          'Canvas ' + canvas.width + ' × ' + canvas.height +
-          ' · last resize ' + seconds + ' seconds ago · ' + document.visibilityState
-        ));
-      });
+        showRecovery('Safari interrupted the game graphics. Waiting up to 15 seconds for recovery…');
+      }, {once: true});
+
+      canvas.addEventListener('webglcontextrestored', () => {
+        if (!recoveryActive) return;
+        showRecoveryRetry('Safari restored the graphics context. Reload the game to reconnect its renderer.');
+      }, {once: true});
 
       async function play() {
         if (started) return;
@@ -375,7 +452,12 @@
               }
             },
             onExit(code) {
-              showError(new Error('The game stopped (code ' + code + '). Please reload to try again.'));
+              if (recoveryActive) return;
+              if (gameLoaded) {
+                showRecovery('The game stopped (code ' + code + '). Waiting briefly before offering a reload.');
+              } else {
+                showError(new Error('The game stopped (code ' + code + '). Please reload to try again.'));
+              }
             }
           });
           gameLoaded = true;
@@ -384,12 +466,13 @@
           cover.hidden = true;
           canvas.focus();
         } catch (error) {
-          showError(error);
+          if (!recoveryActive) showError(error);
         }
       }
 
       document.getElementById('play').addEventListener('click', play);
       retry.addEventListener('click', () => location.reload());
+      recoveryRetry.addEventListener('click', () => location.reload());
       canvas.addEventListener('contextmenu', event => event.preventDefault());
     </script>
   </body>
