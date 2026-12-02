@@ -224,12 +224,12 @@
     </section>
     <div id="build-version" aria-label="Web build version">Web build r8 · __BUILD_SHORT__</div>
     <div id="update-notice" role="status" hidden>Update ready. Close and reopen Veritas after saving to apply it.</div>
-    <section id="recovery" role="alert" aria-live="assertive" hidden>
+    <section id="recovery" role="status" aria-live="polite" hidden>
       <div id="recovery-card">
-        <h2>Restoring Veritas</h2>
-        <p id="recovery-message">Safari interrupted the game graphics. Waiting briefly for recovery…</p>
-        <progress id="recovery-progress" aria-label="Waiting for Safari to restore the game"></progress>
-        <button id="recovery-retry" type="button" hidden>Reload game</button>
+        <h2>Reconnecting to Veritas</h2>
+        <p id="recovery-message">We’re getting your adventure ready again. This can take a few moments.</p>
+        <progress id="recovery-progress" aria-label="Reconnecting to your game"></progress>
+        <button id="recovery-retry" type="button" hidden>Restart game</button>
       </div>
     </section>
     <noscript>Please enable JavaScript to play Veritas Odyssey.</noscript>
@@ -398,7 +398,7 @@
         recovery.hidden = false;
         recoveryTimer = setTimeout(() => {
           recoveryMessage.textContent =
-            'Safari has not restored the game graphics yet. You can reload the game to try again.';
+            'Veritas needs a fresh start to continue. Your character data is saved in this browser.';
           recoveryProgress.hidden = true;
           recoveryRetry.hidden = false;
           recoveryRetry.focus();
@@ -417,12 +417,12 @@
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
         event.stopImmediatePropagation();
-        showRecovery('Safari interrupted the game graphics. Waiting up to 15 seconds for recovery…');
+        showRecovery('We’re reconnecting your game. This can take a few moments.');
       }, {once: true});
 
       canvas.addEventListener('webglcontextrestored', () => {
         if (!recoveryActive) return;
-        showRecoveryRetry('Safari restored the graphics context. Reload the game to reconnect its renderer.');
+        showRecoveryRetry('Your adventure is ready to continue. Restart Veritas to return to the game.');
       }, {once: true});
 
       async function play() {
@@ -454,7 +454,7 @@
             onExit(code) {
               if (recoveryActive) return;
               if (gameLoaded) {
-                showRecovery('The game stopped (code ' + code + '). Waiting briefly before offering a reload.');
+                showRecovery('We’re getting your adventure ready again. This can take a few moments.');
               } else {
                 showError(new Error('The game stopped (code ' + code + '). Please reload to try again.'));
               }
