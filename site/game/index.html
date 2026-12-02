@@ -125,6 +125,11 @@
       #progress { width: 100%; height: 10px; margin: 25px 0 12px; accent-color: #ddbd7a; }
       #status { min-height: 48px; margin: 0; color: #dce5e4; font-size: 16px; line-height: 1.5; }
       #error { color: #ffcfb9; white-space: pre-wrap; }
+      #diagnostics { margin-top: 16px; color: #cbd8da; text-align: left; }
+      #diagnostics[hidden] { display: none; }
+      #diagnostics pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; }
+      #interrupted[hidden] { display: none; }
+      #interrupted { color: #e8d6a8; font-size: 14px; line-height: 1.5; }
       #retry { margin-top: 18px; }
       #build-version,
       #update-notice {
@@ -217,12 +222,17 @@
           <progress id="progress" max="100" value="0" aria-label="Game download progress"></progress>
           <p id="status" role="status" aria-live="polite">Preparing your adventure…</p>
         </div>
+        <p id="interrupted" role="status" hidden>A previous launch didn’t finish. Your character data is saved in this browser; select Play to try again.</p>
         <p id="error" role="alert" hidden></p>
+        <details id="diagnostics" hidden>
+          <summary>Startup diagnostics</summary>
+          <pre id="diagnostic-details"></pre>
+        </details>
         <button id="retry" type="button" hidden>Try again</button>
         <p class="hint"><strong>Click or tap to move.</strong> Drag to turn the camera. Pinch to zoom.<br>Your characters are saved in this browser.</p>
       </div>
     </section>
-    <div id="build-version" aria-label="Web build version">Web build r8 · __BUILD_SHORT__</div>
+    <div id="build-version" aria-label="Web build version">Web build r9 · __BUILD_SHORT__</div>
     <div id="update-notice" role="status" hidden>Update ready. Close and reopen Veritas after saving to apply it.</div>
     <section id="recovery" role="status" aria-live="polite" hidden>
       <div id="recovery-card">
@@ -252,89 +262,70 @@
       const progress = document.getElementById('progress');
       const status = document.getElementById('status');
       const errorBox = document.getElementById('error');
+      const diagnostics = document.getElementById('diagnostics');
+      const diagnosticDetails = document.getElementById('diagnostic-details');
+      const interruptedNotice = document.getElementById('interrupted');
       const retry = document.getElementById('retry');
       let resizeTimer;
       let started = false;
       let gameLoaded = false;
-      let updateReloading = false;
       let recoveryTimer;
       let recoveryActive = false;
+      let missingFeatures = [];
+      const launchMarker = 'veritas-launch-in-progress';
+
+      function clearLaunchMarker() {
+        try {
+          sessionStorage.removeItem(launchMarker);
+        } catch (error) {
+          console.warn('Unable to clear the interrupted-launch marker.', error);
+        }
+      }
+
+      function markLaunchStarted() {
+        try {
+          sessionStorage.setItem(launchMarker, '1');
+        } catch (error) {
+          console.warn('Unable to save the interrupted-launch marker.', error);
+        }
+      }
+
+      try {
+        if (sessionStorage.getItem(launchMarker) === '1') {
+          interruptedNotice.hidden = false;
+          clearLaunchMarker();
+        }
+      } catch (error) {
+        console.warn('Unable to check for an interrupted launch.', error);
+      }
 
       const isKeyboardBridge = node =>
         node instanceof Element &&
         frame.contains(node) &&
         node.matches('input,textarea,[contenteditable="true"]');
 
-      function reloadForPwaUpdate() {
-        if (updateReloading) return;
-        updateReloading = true;
-        window.location.reload();
-      }
-
       if ('serviceWorker' in navigator) {
-        const controllerAtLoad = navigator.serviceWorker.controller;
+        let hadController = Boolean(navigator.serviceWorker.controller);
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (gameLoaded) {
+          if (hadController) {
             updateNotice.hidden = false;
-          } else if (controllerAtLoad) {
-            reloadForPwaUpdate();
           }
-        });
-      }
-
-      function waitForServiceWorker(worker) {
-        if (!worker || worker.state === 'activated' || worker.state === 'redundant') {
-          return Promise.resolve();
-        }
-
-        return new Promise(resolve => {
-          let settled = false;
-          const onStateChange = () => {
-            if (worker.state === 'activated' || worker.state === 'redundant') finish();
-          };
-          function finish() {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timeout);
-            worker.removeEventListener('statechange', onStateChange);
-            resolve();
-          }
-          const timeout = setTimeout(finish, 8000);
-          worker.addEventListener('statechange', onStateChange);
-          onStateChange();
+          hadController = Boolean(navigator.serviceWorker.controller);
         });
       }
 
       async function checkForPwaUpdates() {
-        if (!('serviceWorker' in navigator)) return true;
-        const controllerAtCheck = navigator.serviceWorker.controller;
+        if (!('serviceWorker' in navigator)) return;
 
         try {
           const registration = await engine.installServiceWorker();
-          if (!registration) return true;
-          const activeAtCheck = registration.active;
-          await registration.update();
-          await waitForServiceWorker(registration.installing);
-
-          const controllerChanged =
-            controllerAtCheck && navigator.serviceWorker.controller !== controllerAtCheck;
-          const activeChanged = activeAtCheck && registration.active !== activeAtCheck;
-          if (controllerChanged || activeChanged) {
-            if (gameLoaded) {
-              updateNotice.hidden = false;
-            } else {
-              reloadForPwaUpdate();
-              return false;
-            }
-          }
+          if (registration) await registration.update();
         } catch (error) {
           console.warn('PWA update check failed; continuing with the available cached build.', error);
         }
-
-        return true;
       }
 
-      const pwaUpdateCheck = checkForPwaUpdates();
+      void checkForPwaUpdates();
 
       function fitGameCanvas() {
         if (isKeyboardBridge(document.activeElement)) return;
@@ -342,7 +333,8 @@
         if (document.hidden || rect.width < 2 || rect.height < 2) return;
         const nativeRatio = window.devicePixelRatio || 1;
         const touchDisplay = navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
-        const ratio = touchDisplay ? Math.min(nativeRatio, 1.5) : nativeRatio;
+        const lowMemoryDevice = Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory <= 2;
+        const ratio = touchDisplay ? Math.min(nativeRatio, lowMemoryDevice ? 1 : 1.25) : nativeRatio;
         const width = Math.max(1, Math.round(rect.width * ratio));
         const height = Math.max(1, Math.round(rect.height * ratio));
         if (canvas.width === width && canvas.height === height) return;
@@ -383,6 +375,17 @@
         actions.hidden = true;
         errorBox.hidden = false;
         errorBox.textContent = error?.message || String(error);
+        const safariVersion = navigator.userAgent.match(/Version\/([\d.]+).*Safari/);
+        const browser = safariVersion ? 'Safari ' + safariVersion[1] : navigator.userAgent;
+        diagnosticDetails.textContent = [
+          'Browser: ' + browser,
+          'Secure context: ' + (window.isSecureContext ? 'yes' : 'no'),
+          'Service worker support: ' + ('serviceWorker' in navigator ? 'yes' : 'no'),
+          'Cross-origin isolated: ' + (window.crossOriginIsolated ? 'yes' : 'no'),
+          'Device pixel ratio: ' + (window.devicePixelRatio || 1),
+          'Missing browser features: ' + (missingFeatures.length ? missingFeatures.join(', ') : 'none')
+        ].join('\n');
+        diagnostics.hidden = false;
         retry.hidden = false;
         console.error(error);
       }
@@ -416,29 +419,28 @@
 
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
-        event.stopImmediatePropagation();
         showRecovery('We’re reconnecting your game. This can take a few moments.');
-      }, {once: true});
+      });
 
       canvas.addEventListener('webglcontextrestored', () => {
         if (!recoveryActive) return;
         showRecoveryRetry('Your adventure is ready to continue. Restart Veritas to return to the game.');
-      }, {once: true});
+      });
 
       async function play() {
         if (started) return;
         started = true;
+        interruptedNotice.hidden = true;
         actions.hidden = true;
         loading.hidden = false;
 
         try {
-          status.textContent = 'Checking for updates…';
-          if (!(await pwaUpdateCheck) || updateReloading) return;
+          markLaunchStarted();
           status.textContent = 'Preparing your adventure…';
-          const missing = Engine.getMissingFeatures({threads: false});
-          if (missing.length) {
+          missingFeatures = Engine.getMissingFeatures({threads: false});
+          if (missingFeatures.length) {
             throw new Error('This browser cannot run the game yet. Missing: ' +
-              missing.join(', ') + '. Try an up-to-date browser with hardware acceleration enabled.');
+              missingFeatures.join(', ') + '. Try an up-to-date browser with hardware acceleration enabled.');
           }
           await engine.startGame({
             canvas,
@@ -461,11 +463,14 @@
             }
           });
           gameLoaded = true;
+          clearLaunchMarker();
+          interruptedNotice.hidden = true;
           buildVersion.hidden = true;
           fitGameCanvas();
           cover.hidden = true;
           canvas.focus();
         } catch (error) {
+          clearLaunchMarker();
           if (!recoveryActive) showError(error);
         }
       }

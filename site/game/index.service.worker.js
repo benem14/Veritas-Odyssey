@@ -3,7 +3,7 @@
 // that they need an Internet connection to run the project if desired.
 // The Pages workflow stamps each deployed commit into CACHE_VERSION.
 /** @type {string} */
-const CACHE_VERSION = 'mobile-shell-r8-__BUILD_ID__';
+const CACHE_VERSION = 'mobile-shell-r9-__BUILD_ID__';
 /** @type {string} */
 const CACHE_PREFIX = 'Veritas Odyssey1-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -122,11 +122,15 @@ async function fetchAndCache(event, cache, isCacheable) {
 	}
 
 	if (isCacheable && response.ok && response.status !== 206) {
+		const cacheWrite = cache.put(event.request, response.clone())
+			.then(() => clearOldCachesIfReady(cache))
+			.catch((error) => {
+				console.warn('Unable to cache the new game asset; retaining the previous offline build.', error);
+			});
 		try {
-			await cache.put(event.request, response.clone());
-			await clearOldCachesIfReady(cache);
+			event.waitUntil(cacheWrite);
 		} catch (error) {
-			console.warn('Unable to cache the new game asset; retaining the previous offline build.', error);
+			console.warn('Unable to extend the service-worker event for the asset cache write.', error);
 		}
 	}
 
@@ -211,7 +215,7 @@ self.addEventListener('message', (event) => {
 		} else if (msg === 'clear') {
 			caches.delete(CACHE_NAME);
 		} else if (msg === 'update') {
-			self.skipWaiting().then(() => self.clients.claim()).then(() => self.clients.matchAll()).then((all) => all.forEach((c) => c.navigate(c.url)));
+			self.skipWaiting().then(() => self.clients.claim());
 		}
 	});
 });
