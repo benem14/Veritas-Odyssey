@@ -12,7 +12,7 @@ The game page uses a custom launch shell with a single Play button, starts the g
 
 ## Publish Windows and Android downloads
 
-The Windows installer is available in the [v1.5.0 release](https://github.com/benem14/Veritas-Odyssey/releases/tag/v1.5.0). The Android `.apk` has not been uploaded yet. To add it:
+The Windows installer is available in the (https://github.com/benem14/Veritas-Odyssey/releases/tag/v1.6.0). The Android `.apk` has not been uploaded yet. To add it:
 
 1. Create a GitHub Release in this repository.
 2. Attach the Android `.apk` as a release asset.
