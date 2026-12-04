@@ -3,7 +3,7 @@
 // that they need an Internet connection to run the project if desired.
 // The Pages workflow stamps each deployed commit into CACHE_VERSION.
 /** @type {string} */
-const CACHE_VERSION = 'mobile-shell-r9-__BUILD_ID__';
+const CACHE_VERSION = 'mobile-shell-r10-__BUILD_ID__';
 /** @type {string} */
 const CACHE_PREFIX = 'Veritas Odyssey1-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
