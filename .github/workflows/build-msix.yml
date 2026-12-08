@@ -13,7 +13,7 @@ jobs:
       - name: Check out the MSIX build kit
         uses: actions/checkout@v4
 
-      - name: Download and verify the v1.5.0 Windows executable
+      - name: Download and verify the v1.6.0 Windows executable
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -21,21 +21,21 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $releaseDir = Join-Path $env:RUNNER_TEMP 'veritas-release'
           New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-          gh release download v1.5.0 `
+          gh release download v1.6.0 `
             --repo $env:GITHUB_REPOSITORY `
             --pattern 'Veritas-Odyssey.exe' `
             --dir $releaseDir
           if ($LASTEXITCODE -ne 0) {
-            throw 'Could not download Veritas-Odyssey.exe from release v1.5.0.'
+            throw 'Could not download Veritas-Odyssey.exe from release v1.6.0.'
           }
 
           $downloadedExe = Join-Path $releaseDir 'Veritas-Odyssey.exe'
-          $expectedExeHash = '0522E90BB756EAEAFCF213C3581C5D05588DAA4F60D0C53669423AAF838E3330'
+          $expectedExeHash = '9560E0928990FD6AFF1CDD029EC3992CBCFAE37AB87A910174FF8964E4101234'
           $actualExeHash = (Get-FileHash -LiteralPath $downloadedExe -Algorithm SHA256).Hash
           if ($actualExeHash -ne $expectedExeHash) {
             throw "Release executable hash mismatch: $actualExeHash"
           }
-          Write-Host "Verified the original v1.5.0 executable: $actualExeHash"
+          Write-Host "Verified the v1.6.0 executable: $actualExeHash"
 
       - name: Build and validate the unsigned MSIX
         shell: pwsh
@@ -44,11 +44,11 @@ jobs:
           $repositoryKit = Join-Path $env:GITHUB_WORKSPACE 'msix'
           $workRoot = Join-Path $env:RUNNER_TEMP 'veritas-msix'
           $packageRoot = Join-Path $workRoot 'Package'
-          $packagePath = Join-Path $workRoot 'VeritasOdyssey_1.5.0.0_x64.msix'
+          $packagePath = Join-Path $workRoot 'VeritasOdyssey_1.6.0.0_x64.msix'
           $downloadedExe = Join-Path $env:RUNNER_TEMP 'veritas-release\Veritas-Odyssey.exe'
           $sourceExe = Join-Path $workRoot 'Veritas Odyssey.exe'
           $unpackedPath = Join-Path $env:RUNNER_TEMP 'veritas-msix-unpacked'
-          $expectedExeHash = '0522E90BB756EAEAFCF213C3581C5D05588DAA4F60D0C53669423AAF838E3330'
+          $expectedExeHash = '9560E0928990FD6AFF1CDD029EC3992CBCFAE37AB87A910174FF8964E4101234'
 
           New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
           Copy-Item -LiteralPath (Join-Path $repositoryKit 'AppxManifest.xml') -Destination $packageRoot
@@ -89,7 +89,7 @@ jobs:
           $capability = $manifest.SelectSingleNode('/f:Package/f:Capabilities/rescap:Capability[@Name="runFullTrust"]', $namespaces)
           if (!$identity -or $identity.GetAttribute('Name') -ne 'BenMinnis.VeritasOdyssey' -or
               $identity.GetAttribute('Publisher') -ne 'CN=2262AF2B-D48F-4AC8-A57D-0F4F774BECE9' -or
-              $identity.GetAttribute('Version') -ne '1.5.0.0' -or
+              $identity.GetAttribute('Version') -ne '1.6.0.0' -or
               $identity.GetAttribute('ProcessorArchitecture') -ne 'x64') {
             throw 'The package Identity does not match the Veritas Odyssey Partner Center identity.'
           }
@@ -117,7 +117,7 @@ jobs:
       - name: Upload MSIX workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VeritasOdyssey_1.5.0.0_x64
-          path: ${{ runner.temp }}/veritas-msix/VeritasOdyssey_1.5.0.0_x64.msix
+          name: VeritasOdyssey_1.6.0.0_x64
+          path: ${{ runner.temp }}/veritas-msix/VeritasOdyssey_1.6.0.0_x64.msix
           if-no-files-found: error
           retention-days: 30
