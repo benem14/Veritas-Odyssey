@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $source = Join-Path $root 'Veritas Odyssey.exe'
 if (!(Test-Path -LiteralPath $source)) { throw 'Place Veritas Odyssey.exe next to Build-MSIX.ps1 first.' }
-$expected = '9560E0928990FD6AFF1CDD029EC3992CBCFAE37AB87A910174FF8964E4101234'
+$expected = 'DF2EB6F8C38267506250CFFCD9DFD25F0AB0F269A1DF59F40DC21E762CE807F'
 if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $expected) { throw 'EXE differs from the supplied release. Verify the file and update the version/hash before building.' }
 $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
 $tool = Get-Command MakeAppx.exe -ErrorAction SilentlyContinue

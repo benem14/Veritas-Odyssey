@@ -30,7 +30,7 @@ jobs:
           }
 
           $downloadedExe = Join-Path $releaseDir 'Veritas-Odyssey.exe'
-          $expectedExeHash = '9560E0928990FD6AFF1CDD029EC3992CBCFAE37AB87A910174FF8964E4101234'
+          $expectedExeHash = 'DF2EB6F8C38267506250CFFCD9DFD25F0AB0F269A1DF59F40DC21E762CE807F'
           $actualExeHash = (Get-FileHash -LiteralPath $downloadedExe -Algorithm SHA256).Hash
           if ($actualExeHash -ne $expectedExeHash) {
             throw "Release executable hash mismatch: $actualExeHash"
@@ -48,7 +48,7 @@ jobs:
           $downloadedExe = Join-Path $env:RUNNER_TEMP 'veritas-release\Veritas-Odyssey.exe'
           $sourceExe = Join-Path $workRoot 'Veritas Odyssey.exe'
           $unpackedPath = Join-Path $env:RUNNER_TEMP 'veritas-msix-unpacked'
-          $expectedExeHash = '9560E0928990FD6AFF1CDD029EC3992CBCFAE37AB87A910174FF8964E4101234'
+          $expectedExeHash = 'DF2EB6F8C38267506250CFFCD9DFD25F0AB0F269A1DF59F40DC21E762CE807F'
 
           New-Item -ItemType Directory -Force -Path $packageRoot | Out-Null
           Copy-Item -LiteralPath (Join-Path $repositoryKit 'AppxManifest.xml') -Destination $packageRoot
